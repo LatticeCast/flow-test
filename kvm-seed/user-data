@@ -1,0 +1,52 @@
+#cloud-config
+hostname: lattice-flow-test
+users:
+  - name: flowtest
+    groups: [sudo, docker]
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOIz2e3PeTesOmW9tizVTbsqrAhlGK7R/lQrG/FpXf2p homunmage@gmail.com
+ssh_pwauth: false
+apt:
+  primary:
+    - arches: [default]
+      uri: http://tw.archive.ubuntu.com/ubuntu/
+  security:
+    - arches: [default]
+      uri: http://tw.archive.ubuntu.com/ubuntu/
+bootcmd:
+  - |
+    for f in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
+      [ -f "$f" ] && sed -i \
+        -e 's|http://archive.ubuntu.com/ubuntu/\?|http://tw.archive.ubuntu.com/ubuntu/|g' \
+        -e 's|http://security.ubuntu.com/ubuntu/\?|http://tw.archive.ubuntu.com/ubuntu/|g' \
+        -e 's|http://[a-z]*\.ec2\.archive\.ubuntu\.com/ubuntu/\?|http://tw.archive.ubuntu.com/ubuntu/|g' \
+        "$f"
+    done
+package_update: true
+package_upgrade: false
+packages:
+  - git
+  - curl
+  - wget
+  - tmux
+  - jq
+  - python3-pip
+  - python3-venv
+  - ca-certificates
+  - gnupg
+  - lsb-release
+  - build-essential
+runcmd:
+  - install -m 0755 -d /etc/apt/keyrings
+  - curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+  - chmod a+r /etc/apt/keyrings/docker.gpg
+  - echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" > /etc/apt/sources.list.d/docker.list
+  - apt-get update
+  - DEBIAN_FRONTEND=noninteractive apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  - usermod -aG docker flowtest
+  - curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+  - DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs
+  - npm install -g @anthropic-ai/claude-code
+  - touch /var/log/cloud-init-bootstrap-done
