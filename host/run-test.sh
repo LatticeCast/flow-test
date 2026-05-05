@@ -53,8 +53,12 @@ done
 echo "[host] vm online"
 
 echo "[host] staging driver + gomoku seed into VM (~/flow-test/)…"
-ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "${VM_USER}@${VM_HOST}" \
-    'rm -rf ~/flow-test ~/lc ~/gomoku ~/flow-test.log ~/flow-bugs.md && mkdir -p ~/flow-test'
+ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "${VM_USER}@${VM_HOST}" '
+    if [ -d ~/lc ]; then
+        ( cd ~/lc && docker compose down --remove-orphans 2>/dev/null || true )
+    fi
+    sudo rm -rf ~/flow-test ~/lc ~/gomoku ~/flow-test.log ~/flow-bugs.md
+    mkdir -p ~/flow-test'
 scp -i "$SSH_KEY" -o StrictHostKeyChecking=no -q \
     "$VM_DRIVER" "$VM_PROMPT" "${VM_USER}@${VM_HOST}:flow-test/"
 scp -i "$SSH_KEY" -o StrictHostKeyChecking=no -q -r \

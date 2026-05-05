@@ -63,7 +63,21 @@ log "ensuring docker network 'shared-network' exists (compose external dep)"
 docker network inspect shared-network >/dev/null 2>&1 \
     || docker network create shared-network 2>&1 | tee -a "$LOG"
 
-log "docker compose up -d (images pre-built in baseline snapshot)"
+log "docker compose up -d db valkey minio (cached images)"
+docker compose up -d --no-build db valkey minio 2>&1 | tail -5 | tee -a "$LOG"
+
+for i in $(seq 1 30); do
+    docker compose exec -T db pg_isready -U dba_user -d "$(grep ^POSTGRES_DB .env | cut -d= -f2)" >/dev/null 2>&1 \
+        && { log "db ready after ${i} polls"; break; }
+    sleep 2
+    [ "$i" -eq 30 ] && fail "db never ready"
+done
+
+log "applying migrations"
+docker compose --profile migration run --rm --entrypoint python migration migrate.py --apply-only 2>&1 \
+    | tail -5 | tee -a "$LOG"
+
+log "starting backend + frontend"
 docker compose up -d 2>&1 | tail -10 | tee -a "$LOG"
 
 # ── 3b. wait for backend ─────────────────────────────────────────────────
